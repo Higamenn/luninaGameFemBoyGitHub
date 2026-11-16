@@ -1,0 +1,44 @@
+[
+  {
+    "asset": "tree_small_02",
+    "trianglesBefore": 2062487,
+    "trianglesAfter": 16537,
+    "source": "https://polyhaven.com/a/tree_small_02",
+    "license": "CC0"
+  },
+  {
+    "asset": "fern_02",
+    "trianglesBefore": 6232,
+    "trianglesAfter": 2176,
+    "source": "https://polyhaven.com/a/fern_02",
+    "license": "CC0"
+  },
+  {
+    "asset": "rock_moss_set_01",
+    "trianglesBefore": 63127,
+    "trianglesAfter": 5042,
+    "source": "https://polyhaven.com/a/rock_moss_set_01",
+    "license": "CC0"
+  },
+  {
+    "asset": "tree_stump_01",
+    "trianglesBefore": 41046,
+    "trianglesAfter": 3281,
+    "source": "https://polyhaven.com/a/tree_stump_01",
+    "license": "CC0"
+  },
+  {
+    "asset": "flower_heliophila",
+    "trianglesBefore": 101621,
+    "trianglesAfter": 7796,
+    "source": "https://polyhaven.com/a/flower_heliophila",
+    "license": "CC0"
+  },
+  {
+    "asset": "dead_tree_trunk",
+    "trianglesBefore": 101802,
+    "trianglesAfter": 8134,
+    "source": "https://polyhaven.com/a/dead_tree_trunk",
+    "license": "CC0"
+  }
+]

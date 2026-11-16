@@ -105,3 +105,7 @@ InitTestScene*.unity*
 
 # Auto-generated scenes by play mode tests
 /[Aa]ssets/[Ii]nit[Tt]est[Ss]cene*.unity*
+
+# Original downloaded archive; the extracted character is tracked in Assets.
+/boykisser-obj-re-upload.zip
+/Releases/

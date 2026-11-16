@@ -1,0 +1,23 @@
+User-supplied archive: boykisser-obj-re-upload.zip
+Use in this project: noncommercial prototype only, as specified by the user.
+The archive contains no separate license/readme.
+
+Embedded GLB asset.extras:
+Title: Boykisser Furry
+Author: ХЗ (https://sketchfab.com/svecovarhip)
+Source: https://sketchfab.com/3d-models/boykisser-furry-ec4a2445f38b432fb148d6a87bfd5344
+Embedded license: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Generator: Sketchfab-16.12.0
+
+Download/re-upload page (verified 2026-11-16):
+Boykisser (OBJ Re-upload) by ballincat91
+https://sketchfab.com/3d-models/boykisser-obj-re-upload-d10947a706cb4d58983666d544fc06a1
+Page license: CC BY-ND 4.0
+https://creativecommons.org/licenses/by-nd/4.0/
+This differs from the embedded original-source license listed above.
+The original source page is currently unavailable. Both notices are retained.
+The supplied GLB is distributed byte-for-byte unchanged from the downloaded
+archive; positioning and skeleton animation are implemented separately in code.
+The project remains a noncommercial prototype as specified by its owner.
+Changes for the game: import through Unity glTFast, scale/orientation adjustment,
+procedural skeleton animation. Original geometry and textures retained.

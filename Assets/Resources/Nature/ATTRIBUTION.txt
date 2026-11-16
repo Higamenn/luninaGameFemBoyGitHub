@@ -1,0 +1,23 @@
+Powered by Poly Haven — https://polyhaven.com
+Nature models and photographed PBR textures: CC0.
+License: https://polyhaven.com/license
+
+Models:
+https://polyhaven.com/a/tree_small_02
+https://polyhaven.com/a/fern_02
+https://polyhaven.com/a/rock_moss_set_01
+https://polyhaven.com/a/tree_stump_01
+https://polyhaven.com/a/flower_heliophila
+https://polyhaven.com/a/dead_tree_trunk
+
+Ground and bark photographs:
+https://polyhaven.com/a/forest_ground_04
+https://polyhaven.com/a/brown_mud_03
+https://polyhaven.com/a/bark_brown_02
+
+Local adaptations: 1k textures, reduced mesh density with meshoptimizer /
+glTF Transform, normalization and placement in a generated forest.
+Reproduction script and polygon counts: Tools/prepare-nature.mjs,
+Tools/nature-assets.json.
+
+The separate Boykisser character retains its own source/usage restrictions.
