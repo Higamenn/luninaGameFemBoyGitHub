@@ -9,6 +9,7 @@ public static class RunnerBuild
     static void Build(BuildOptions options)
     {
         PlayerSettings.productName = "Boykisser Run";
+        PlayerSettings.bundleVersion = RunnerProfile.Version;
         PlayerSettings.defaultScreenWidth = 1280;
         PlayerSettings.defaultScreenHeight = 720;
         PlayerSettings.fullScreenMode = UnityEngine.FullScreenMode.Windowed;
@@ -16,7 +17,7 @@ public static class RunnerBuild
         PlayerSettings.runInBackground = true;
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
             scenes = new[] { "Assets/Scenes/SampleScene.unity" },
-            locationPathName = "Builds/Forest/BoykisserRun.exe",
+            locationPathName = "Builds/Release-v1.0.0/BoykisserRun.exe",
             target = BuildTarget.StandaloneWindows64,
             options = options
         });

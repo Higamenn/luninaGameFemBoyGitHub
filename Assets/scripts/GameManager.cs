@@ -1,108 +1,186 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
+public enum RunnerScreen { Home,Running,Countdown,Paused,Results,Shop,Settings,Help,Stats,Confirm }
+
 [DefaultExecutionOrder(-100)]
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance { get; private set; }
     public GameObject playerPrefab;
-    public Transform playerSpawnPoint;
+    public Transform playerSpawnPoint,cameraTransform;
     public bool isGameOver;
-    public float score, scoreMultiplier = 1;
-    public Transform cameraTransform;
-    public Vector3 cameraOffset = new Vector3(0, 4.2f, -7);
-    public float cameraSmooth = 8;
+    public float score,scoreMultiplier=1;
+    public Vector3 cameraOffset=new Vector3(0,4.2f,-7);
+    public float cameraSmooth=8;
     public PlayerController Player { get; private set; }
-    public bool IsRunning => started && !isGameOver && !paused;
+    public RunnerScreen Screen { get; private set; }=RunnerScreen.Home;
+    public RunnerScreen Context { get; private set; }=RunnerScreen.Home;
+    public bool IsRunning=>Screen==RunnerScreen.Running && !isGameOver;
     public int Pickups { get; private set; }
-    public int Best { get; private set; }
-    bool started, paused;
-    GUIStyle title, body, small, button;
+    public int Best=>RunnerProfile.Best;
+    public int Distance=>Mathf.Max(0,Mathf.FloorToInt(Player.transform.position.z));
+    public float Countdown { get; private set; }
+    public int PendingStyle { get; private set; }
+    public int Confirmation { get; private set; }
+    public RunnerInterface UI { get; private set; }
+    public RunnerAudio Audio { get; private set; }
+    ForestLighting lighting;
+    RunnerScreen pauseOrigin,modalOrigin;
+    static bool autoStart;
+    bool runStarted,runFinished;
 
     void Awake()
     {
-        Instance = this; Time.timeScale = 1;
-        Best = PlayerPrefs.GetInt("RunnerBest", 0);
-        var floor = GameObject.Find("Floor");
-        if (floor != null) floor.SetActive(false);
-        var actor = playerPrefab != null ? Instantiate(playerPrefab) : new GameObject("Player");
-        actor.transform.position = playerSpawnPoint != null ? playerSpawnPoint.position : new Vector3(0, .05f, 0);
-        Player = actor.GetComponent<PlayerController>();
-        if (Player == null) Player = actor.AddComponent<PlayerController>();
-        if (actor.GetComponent<RunnerVisual>() == null) actor.AddComponent<RunnerVisual>();
-        if (cameraTransform == null) cameraTransform = Camera.main.transform;
-        cameraOffset = new Vector3(0, 4.2f, -7);
-        cameraTransform.GetComponent<Camera>().fieldOfView = 62;
-        cameraTransform.GetComponent<Camera>().clearFlags = CameraClearFlags.SolidColor;
-        cameraTransform.GetComponent<Camera>().backgroundColor = new Color(.055f, .065f, .13f);
-        RenderSettings.fog = true;
-        RenderSettings.fogColor = new Color(.08f, .09f, .17f);
-        RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogDensity = .009f;
-        RenderSettings.ambientLight = new Color(.65f, .68f, .85f);
-        gameObject.AddComponent<ForestLighting>().Initialize(cameraTransform.GetComponent<Camera>());
-        UpdateCamera(true);
+        Instance=this; Time.timeScale=1;
+        var floor=GameObject.Find("Floor"); if(floor!=null) floor.SetActive(false);
+        var actor=playerPrefab!=null ? Instantiate(playerPrefab) : new GameObject("Player");
+        actor.transform.position=playerSpawnPoint!=null ? playerSpawnPoint.position : new Vector3(0,.05f,0);
+        Player=actor.GetComponent<PlayerController>(); if(Player==null) Player=actor.AddComponent<PlayerController>();
+        if(actor.GetComponent<RunnerVisual>()==null) actor.AddComponent<RunnerVisual>();
+        actor.AddComponent<RunnerStyle>();
+        if(cameraTransform==null) cameraTransform=Camera.main.transform;
+        cameraOffset=new Vector3(0,4.2f,-7);
+        var camera=cameraTransform.GetComponent<Camera>();
+        camera.fieldOfView=62; camera.cullingMask&=~(1<<30);
+        lighting=gameObject.AddComponent<ForestLighting>(); lighting.Initialize(camera);
+        Audio=gameObject.AddComponent<RunnerAudio>(); Audio.Initialize();
+        UI=gameObject.AddComponent<RunnerInterface>(); UI.Initialize(this);
+        ApplySettings(true); UpdateCamera(true);
     }
+    void Start() { if(autoStart) { autoStart=false; StartRun(); } }
     void Update()
     {
-        if (!started && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return))) StartRun();
-        else if (Input.GetKeyDown(KeyCode.Escape) && started && !isGameOver) TogglePause();
-        if (isGameOver && Input.GetKeyDown(KeyCode.R)) RestartGame();
-        if (IsRunning) score = Mathf.Max(0, Player.transform.position.z) * scoreMultiplier + Pickups * 10;
+        if(Input.GetKeyDown(KeyCode.Escape)) Back();
+        else if(Screen==RunnerScreen.Home && Input.GetKeyDown(KeyCode.Space)) StartRun();
+        else if(Screen==RunnerScreen.Results && Input.GetKeyDown(KeyCode.R)) RestartGame();
+        if(Screen==RunnerScreen.Countdown)
+        {
+            Countdown-=Time.unscaledDeltaTime;
+            if(Countdown<=0) BeginRunning();
+        }
+        if(IsRunning) UpdateScore();
     }
+    void UpdateScore() { score=Distance*scoreMultiplier+Pickups*10; }
     void LateUpdate() { UpdateCamera(false); }
     void UpdateCamera(bool snap)
     {
-        Vector3 p = Player.transform.position;
-        Vector3 target = new Vector3(p.x * .25f, Mathf.Max(0, p.y) * .2f, p.z) + cameraOffset;
-        cameraTransform.position = snap ? target : Vector3.Lerp(cameraTransform.position, target, 1 - Mathf.Exp(-cameraSmooth * Time.unscaledDeltaTime));
-        cameraTransform.LookAt(new Vector3(p.x * .3f, 1.3f, p.z + 7));
+        var p=Player.transform.position;
+        var target=new Vector3(p.x*.25f,Mathf.Max(0,p.y)*.2f,p.z)+cameraOffset;
+        cameraTransform.position=snap ? target : Vector3.Lerp(cameraTransform.position,target,1-Mathf.Exp(-cameraSmooth*Time.unscaledDeltaTime));
+        cameraTransform.LookAt(new Vector3(p.x*.3f,1.3f,p.z+7));
     }
-    public void StartRun() { started = true; paused = false; Time.timeScale = 1; }
-    public void TogglePause() { paused = !paused; Time.timeScale = paused ? 0 : 1; }
-    public void AddPickup() { if (IsRunning) Pickups++; }
+    void SetScreen(RunnerScreen screen)
+    {
+        Screen=screen;
+        bool frozen=screen==RunnerScreen.Paused || (Context==RunnerScreen.Paused &&
+            (screen==RunnerScreen.Settings || screen==RunnerScreen.Help || screen==RunnerScreen.Confirm));
+        Time.timeScale=frozen ? 0 : 1;
+        UI?.Show(screen);
+    }
+    public void StartRun(bool skipCountdown=false)
+    {
+        if(IsRunning) return;
+        if(!Player.Alive) { RestartGame(); return; }
+        if(Screen!=RunnerScreen.Home && Screen!=RunnerScreen.Countdown) return;
+        if(skipCountdown) BeginRunning();
+        else { Countdown=3; SetScreen(RunnerScreen.Countdown); }
+    }
+    void BeginRunning()
+    {
+        if(!runStarted) { runStarted=true; RunnerProfile.BeginRun(); }
+        Context=RunnerScreen.Home; SetScreen(RunnerScreen.Running);
+    }
+    public void TogglePause()
+    {
+        if(Screen==RunnerScreen.Paused) { SetScreen(pauseOrigin); return; }
+        if(Screen!=RunnerScreen.Running && Screen!=RunnerScreen.Countdown) return;
+        pauseOrigin=Screen; Context=RunnerScreen.Paused; SetScreen(RunnerScreen.Paused);
+    }
+    public void Open(RunnerScreen target)
+    {
+        if(target!=RunnerScreen.Shop && target!=RunnerScreen.Settings && target!=RunnerScreen.Help && target!=RunnerScreen.Stats) return;
+        if(Screen==RunnerScreen.Running || Screen==RunnerScreen.Countdown) return;
+        Context=Screen==RunnerScreen.Paused ? RunnerScreen.Paused : Screen==RunnerScreen.Results ? RunnerScreen.Results : RunnerScreen.Home;
+        SetScreen(target);
+    }
+    public void Back()
+    {
+        switch(Screen)
+        {
+            case RunnerScreen.Running: case RunnerScreen.Countdown: case RunnerScreen.Paused: TogglePause(); break;
+            case RunnerScreen.Confirm: SetScreen(modalOrigin); break;
+            case RunnerScreen.Settings: RunnerProfile.Save(); SetScreen(Context); break;
+            case RunnerScreen.Shop: case RunnerScreen.Help: case RunnerScreen.Stats: SetScreen(Context); break;
+            case RunnerScreen.Results: GoHome(); break;
+            case RunnerScreen.Home: Ask(1); break;
+        }
+    }
+    public void Ask(int action)
+    {
+        Confirmation=action; modalOrigin=Screen; SetScreen(RunnerScreen.Confirm);
+    }
+    public void SelectStyle(int id)
+    {
+        if(id<0 || id>=4) return;
+        if(RunnerProfile.Owns(id))
+        {
+            RunnerProfile.Equip(id); Player.GetComponent<RunnerStyle>().Apply();
+            UI.Show(Screen); UI.Notify("След выбран"); return;
+        }
+        if(RunnerProfile.Wallet<RunnerProfile.Prices[id]) { UI.Notify("Недостаточно кристаллов"); return; }
+        PendingStyle=id; Ask(0);
+    }
+    public void Confirm()
+    {
+        switch(Confirmation)
+        {
+            case 0:
+                bool bought=RunnerProfile.Purchase(PendingStyle);
+                Player.GetComponent<RunnerStyle>().Apply();
+                SetScreen(RunnerScreen.Shop); UI.Notify(bought ? "Покупка сохранена. След выбран" : "Недостаточно кристаллов"); break;
+            case 1: RunnerProfile.Save(); Application.Quit(); break;
+            case 2: RunnerProfile.ResetSettings(); ApplySettings(true); SetScreen(RunnerScreen.Settings); UI.Notify("Настройки сброшены"); break;
+            case 3: GoHome(); break;
+        }
+    }
+    public void AddPickup()
+    {
+        if(!IsRunning) return;
+        Pickups++; RunnerProfile.CreditPickup(); Audio.Pickup();
+    }
+    void FinishRun()
+    {
+        if(!runStarted || runFinished) return;
+        runFinished=true; UpdateScore(); RunnerProfile.FinishRun(Mathf.FloorToInt(score),Distance);
+    }
     public void GameOver()
     {
-        if (isGameOver) return;
-        isGameOver = true;
-        DeathSplash.Emit(Player.transform.position);
-        Best = Mathf.Max(Best, Mathf.FloorToInt(score));
-        PlayerPrefs.SetInt("RunnerBest", Best); PlayerPrefs.Save();
+        if(isGameOver) return;
+        isGameOver=true; FinishRun(); Audio.End();
+        if(RunnerProfile.Splash) DeathSplash.Emit(Player.transform.position);
+        Context=RunnerScreen.Home; SetScreen(RunnerScreen.Results);
     }
-    public void RestartGame() { Time.timeScale = 1; SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); }
-    void OnGUI()
+    public void RestartGame()
     {
-        if (title == null)
-        {
-            title = new GUIStyle(GUI.skin.label) { fontSize = 42, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            title.normal.textColor = new Color(1, .91f, .64f);
-            body = new GUIStyle(GUI.skin.label) { fontSize = 21, alignment = TextAnchor.MiddleCenter, wordWrap = true };
-            small = new GUIStyle(body) { fontSize = 16 };
-            button = new GUIStyle(GUI.skin.button) { fontSize = 23 };
-        }
-        float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
-        GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - 1280 * scale) / 2, (Screen.height - 720 * scale) / 2), Quaternion.identity, Vector3.one * scale);
-        GUI.backgroundColor=new Color(.18f,.25f,.15f,.95f);
-        GUI.Box(new Rect(24, 20, 280, 100), GUIContent.none);
-        GUI.Label(new Rect(30, 26, 268, 40), $"СЧЁТ  {Mathf.FloorToInt(score):00000}", body);
-        GUI.Label(new Rect(30, 70, 268, 34), $"Кристаллы: {Pickups}   Рекорд: {Best}", small);
-        if (IsRunning)
-        {
-            if (GUI.Button(new Rect(1130, 24, 120, 44), "Пауза", button)) TogglePause();
-            GUI.Label(new Rect(280, 670, 720, 30), "A/D или ←/→ — дорожки     Space — прыжок     S/↓ — подкат", small);
-        }
-        else
-        {
-            GUI.Box(new Rect(315, 180, 650, 360), GUIContent.none);
-            GUI.Label(new Rect(330, 200, 620, 65), isGameOver ? "ПОЙМАЛИ!" : paused ? "ПАУЗА" : "BOYKISSER RUN", title);
-            GUI.Label(new Rect(355, 275, 570, 95), isGameOver ? $"Счёт: {Mathf.FloorToInt(score)}   •   Рекорд: {Best}" : "Лесной забег\nПерепрыгивай брёвна и провалы, скользи под ветками.\nСобирай розовые кристаллы!", body);
-            if (GUI.Button(new Rect(460, 395, 360, 60), isGameOver ? "Ещё раз  [R]" : paused ? "Продолжить" : "Бежать!  [Space]", button))
-            {
-                if (isGameOver) RestartGame(); else if (paused) TogglePause(); else StartRun();
-            }
-            GUI.Label(new Rect(330, 475, 620, 40), "A/D • ←/→    Прыжок: Space/W/↑    Подкат: S/↓/Ctrl", small);
-            GUI.Label(new Rect(250, 565, 780, 50), "Модель: Boykisser Furry — ХЗ / svecovarhip (Sketchfab)\nНекоммерческий прототип • Источник и условия: ATTRIBUTION.txt", small);
-        }
+        FinishRun(); autoStart=true; Time.timeScale=1;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
-    void OnDestroy() { Time.timeScale = 1; if (Instance == this) Instance = null; }
+    public void GoHome()
+    {
+        FinishRun(); RunnerProfile.Save(); autoStart=false; Time.timeScale=1;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+    public void ApplySettings(bool display=false)
+    {
+        Audio?.Apply(); lighting?.SetQuality(RunnerProfile.Quality==1);
+        if(display && !RunnerProfile.Diagnostics && UnityEngine.Screen.fullScreen!=RunnerProfile.Fullscreen)
+            UnityEngine.Screen.fullScreenMode=RunnerProfile.Fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
+    }
+    void OnApplicationFocus(bool focused)
+    {
+        if(!focused && !RunnerProfile.Diagnostics && (Screen==RunnerScreen.Running || Screen==RunnerScreen.Countdown)) TogglePause();
+    }
+    void OnApplicationQuit() { FinishRun(); RunnerProfile.Save(); }
+    void OnDestroy() { Time.timeScale=1; if(Instance==this) Instance=null; }
 }

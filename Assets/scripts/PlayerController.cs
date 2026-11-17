@@ -49,13 +49,13 @@ public class PlayerController : MonoBehaviour
         float height = IsSliding() ? slideColliderHeight : 1.85f;
         controller.height = height; controller.center = Vector3.up * (height * .5f);
         velocityY += gravity * Time.deltaTime;
-        float x = Mathf.MoveTowards(transform.position.x, (Lane - 1) * laneDistance, 18f * Time.deltaTime);
+        float x = Mathf.MoveTowards(transform.position.x, (Lane - 1) * laneDistance, 18f * RunnerProfile.Sensitivity * Time.deltaTime);
         controller.Move(new Vector3(x - transform.position.x, velocityY * Time.deltaTime, Speed * Time.deltaTime));
         if (transform.position.y < -4) Die();
     }
     public bool IsSliding() => slideTimer > 0;
     public void SetLane(int lane) { Lane = Mathf.Clamp(lane, 0, 2); }
-    public void Jump() { if (Alive && Grounded) { slideTimer = 0; velocityY = jumpForce; } }
+    public void Jump() { if (Alive && Grounded) { slideTimer = 0; velocityY = jumpForce; GameManager.Instance.Audio.Jump(); } }
     public void Slide() { if (Alive && Grounded && !IsSliding()) slideTimer = slideDuration; }
     void OnControllerColliderHit(ControllerColliderHit hit)
     {

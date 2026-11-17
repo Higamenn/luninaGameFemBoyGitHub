@@ -59,6 +59,15 @@ public class ForestLighting : MonoBehaviour
         var emission=pollen.emission; emission.rateOverTime=15;
         pollen.GetComponent<ParticleSystemRenderer>().sharedMaterial=particleMaterial;
     }
+    public void SetQuality(bool high)
+    {
+        QualitySettings.shadowDistance=high ? 65 : 24;
+        var pipeline=GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+        if(pipeline!=null) pipeline.shadowDistance=high ? 65 : 24;
+        QualitySettings.lodBias=high ? 1 : .55f;
+        cameraTarget.GetComponent<Camera>().GetUniversalAdditionalCameraData().renderPostProcessing=high;
+        if(pollen!=null) { var emission=pollen.emission; emission.rateOverTime=high ? 15 : 5; }
+    }
     void Update()
     {
         if(pollen!=null) pollen.transform.position=cameraTarget.position+Vector3.forward*15+Vector3.up;

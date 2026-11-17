@@ -44,7 +44,7 @@ public class RunnerSmokeCheck : MonoBehaviour
         Check(FindFirstObjectByType<NatureLibrary>()!=null && Resources.Load<GameObject>("Nature/Models/tree_small_02")!=null,"phototextured nature assets loaded");
         Capture(gm.cameraTransform.GetComponent<Camera>(),Path.Combine(output,"forest-start.png"));
         yield return new WaitForSecondsRealtime(.3f);
-        gm.StartRun();
+        gm.StartRun(true);
         yield return new WaitForSeconds(.5f);
         Check(p.Grounded && p.transform.position.z > 3, "forward motion and ground contact");
         Check(p.GetComponent<RunnerVisual>().UprightDot>.94f,"running pose remains upright");
@@ -141,7 +141,7 @@ public class RunnerSmokeCheck : MonoBehaviour
         yield return new WaitForSecondsRealtime(.5f);
         gm = GameManager.Instance; p = gm.Player;
         Check(!gm.IsRunning && !gm.isGameOver && gm.Pickups == 0 && p.Alive, "restart resets run state");
-        gm.StartRun();
+        gm.StartRun(true);
         yield return new WaitForSeconds(.3f);
         Hazard(p, 3, .5f, 1);
         yield return new WaitForSeconds(.5f);
@@ -156,8 +156,7 @@ public class RunnerSmokeCheck : MonoBehaviour
         yield return new WaitForSeconds(1.6f);
         Check(FindFirstObjectByType<DeathSplash>()==null,"sweat burst cleans itself up");
         File.WriteAllText(Path.Combine(output, "smoke-result.txt"), report.ToString());
-        PlayerPrefs.SetInt("RunnerBest", previousBest);
-        PlayerPrefs.Save();
+        RunnerProfile.ClearDiagnostics();
         Application.Quit(failed ? 1 : 0);
     }
     static GameObject Hazard(PlayerController p, float ahead, float y, float height)
