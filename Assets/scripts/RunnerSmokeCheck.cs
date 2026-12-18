@@ -114,17 +114,7 @@ public class RunnerSmokeCheck : MonoBehaviour
             yield return new WaitForSeconds(.7f);
             Check(p.Alive && p.transform.position.z>box.bounds.max.z,"slide clears real low branch");
         }
-        var actualPit=FindHazard(Obstacle.ObstacleType.Gap);
-        if(actualPit!=null)
-        {
-            var box=actualPit.GetComponent<BoxCollider>();
-            Place(p,new Vector3(box.bounds.center.x,.04f,box.bounds.min.z-2.2f));
-            yield return new WaitForSeconds(.1f);
-            p.Jump();
-            yield return new WaitForSeconds(.9f);
-            Check(p.Alive && p.Grounded && p.transform.position.z>box.bounds.max.z,"jump crosses actual forest gap");
-        }
-
+        Check(FindFirstObjectByType<ForestSentinel>()!=null,"moving sentinel spawns on continuous track");
         // Teleport ahead with controller temporarily disabled to exercise catch-up generation.
         var cc = p.GetComponent<CharacterController>();
         cc.enabled = false;

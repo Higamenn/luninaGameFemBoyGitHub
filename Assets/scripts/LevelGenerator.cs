@@ -9,7 +9,7 @@ public class LevelGenerator : MonoBehaviour
     readonly Queue<GameObject> segments = new Queue<GameObject>();
     float nextZ = -10;
     int index;
-    Material road, pink, dark;
+    Material road, gold;
     NatureLibrary nature;
     ForestScenery scenery;
     Mesh crystal;
@@ -20,8 +20,8 @@ public class LevelGenerator : MonoBehaviour
         nature=gameObject.AddComponent<NatureLibrary>(); nature.Initialize();
         scenery=gameObject.AddComponent<ForestScenery>(); scenery.Initialize(nature);
         road = ForestScenery.Surface("brown_mud_03",new Color(.95f,.96f,.84f),.38f);
-        pink = MakeMaterial(new Color(1, .26f, .64f), true);
-        dark = MakeMaterial(new Color(.04f, .055f, .025f));
+        gold = MakeMaterial(new Color(1, .69f, .13f), true);
+
         crystal=MakeCrystal();
         while (nextZ < spawnDistance) SpawnSegment();
     }
@@ -48,17 +48,7 @@ public class LevelGenerator : MonoBehaviour
         for (int lane = 0; lane < 3; lane++)
         {
             float x = (lane - 1) * 3;
-            if (!safe && kind == 2 && lane == hazardLane)
-            {
-                const float gapLength = 4;
-                float edge = hazardZ - gapLength / 2;
-                Cube(root.transform, "RoadBeforeGap", new Vector3(x, -.25f, edge / 2), new Vector3(3, .5f, edge), road);
-                Cube(root.transform, "RoadAfterGap", new Vector3(x, -.25f, (hazardZ + gapLength / 2 + segmentLength) / 2), new Vector3(3, .5f, segmentLength - hazardZ - gapLength / 2), road);
-                Cube(root.transform, "GapWarning", new Vector3(x, .015f, edge - .25f), new Vector3(2.9f, .02f, .3f), pink, false);
-                var pit = Cube(root.transform, "Pit", new Vector3(x, -2, hazardZ), new Vector3(3, .2f, gapLength), dark);
-                pit.AddComponent<Obstacle>().obstacleType = Obstacle.ObstacleType.Gap;
-            }
-            else Cube(root.transform, "Road", new Vector3(x, -.25f, segmentLength / 2), new Vector3(3, .5f, segmentLength), road);
+            Cube(root.transform, "Road", new Vector3(x, -.25f, segmentLength / 2), new Vector3(3, .5f, segmentLength), road);
             // Two lanes always remain open; successive rows are 20 metres apart.
             if (!safe && lane == hazardLane && kind != 2)
             {
@@ -81,11 +71,18 @@ public class LevelGenerator : MonoBehaviour
                 }
             }
         }
+        if (!safe && kind == 2)
+        {
+            var enemy = new GameObject("ForestSentinel");
+            enemy.transform.SetParent(root.transform, false);
+            enemy.transform.localPosition = new Vector3((hazardLane - 1) * 3, 0, hazardZ);
+            enemy.AddComponent<ForestSentinel>();
+        }
         scenery.Populate(root.transform,segmentLength);
         int rewardLane = safe ? 1 : (hazardLane + (index % 2 == 0 ? 1 : 2)) % 3;
         for (float z = 3; z < segmentLength - 1; z += 3)
         {
-            var reward = Cube(root.transform, "Crystal", new Vector3((rewardLane - 1) * 3, 1, z), Vector3.one * .38f, pink);
+            var reward = Cube(root.transform, "Coin", new Vector3((rewardLane - 1) * 3, 1, z), new Vector3(.38f,.38f,.13f), gold);
             reward.GetComponent<MeshFilter>().sharedMesh=crystal;
             reward.GetComponent<BoxCollider>().isTrigger = true;
             reward.AddComponent<RunnerPickup>();
@@ -110,20 +107,26 @@ public class LevelGenerator : MonoBehaviour
     }
     static Mesh MakeCrystal()
     {
-        var ring=new[]{new Vector3(.65f,0,0),new Vector3(0,0,.65f),new Vector3(-.65f,0,0),new Vector3(0,0,-.65f)};
-        var vertices=new List<Vector3>(); var triangles=new List<int>();
-        for(int i=0;i<4;i++)
+        var vertices = new List<Vector3>();
+        var triangles = new List<int>();
+        const int sides = 20;
+        for (int i = 0; i < sides; i++)
         {
-            int n=vertices.Count;
-            vertices.AddRange(new[]{Vector3.up*.85f,ring[i],ring[(i+1)%4],Vector3.down*.85f,ring[(i+1)%4],ring[i]});
-            triangles.AddRange(new[]{n,n+2,n+1,n+3,n+5,n+4});
+            float a = i * Mathf.PI * 2 / sides;
+            float b = (i + 1) * Mathf.PI * 2 / sides;
+            Vector3 left = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0) * .65f;
+            Vector3 right = new Vector3(Mathf.Cos(b), Mathf.Sin(b), 0) * .65f;
+            Vector3 front = Vector3.forward * .3f;
+            int n = vertices.Count;
+            vertices.AddRange(new[]{front,left+front,right+front,-front,right-front,left-front,left+front,left-front,right-front,right+front});
+            triangles.AddRange(new[]{n,n+1,n+2,n+3,n+4,n+5,n+6,n+7,n+8,n+6,n+8,n+9});
         }
         var mesh=new Mesh { name="FacetedCrystal" };
         mesh.SetVertices(vertices); mesh.SetTriangles(triangles,0); mesh.RecalculateNormals(); return mesh;
     }
     void OnDestroy()
     {
-        foreach (var material in new[] { road, pink, dark }) if (material != null) Destroy(material);
+        foreach (var material in new[] { road, gold }) if (material != null) Destroy(material);
         if(crystal!=null) Destroy(crystal);
     }
 }
