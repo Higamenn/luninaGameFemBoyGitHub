@@ -54,6 +54,15 @@ public class PlayerController : MonoBehaviour
         if (transform.position.y < -4) Die();
     }
     public bool IsSliding() => slideTimer > 0;
+    public void RespawnAfterObstacle()
+    {
+        controller.enabled=false;
+        transform.position=new Vector3(transform.position.x,.05f,transform.position.z+3);
+        controller.enabled=true;
+        Alive=true;
+        slideTimer=0;
+        velocityY=0;
+    }
     public void SetLane(int lane) { Lane = Mathf.Clamp(lane, 0, 2); }
     public void Jump() { if (Alive && Grounded) { slideTimer = 0; velocityY = jumpForce; GameManager.Instance.Audio.Jump(); } }
     public void Slide() { if (Alive && Grounded && !IsSliding()) slideTimer = slideDuration; }

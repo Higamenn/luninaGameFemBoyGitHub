@@ -2,7 +2,30 @@ using UnityEngine;
 
 public static class RunnerProfile
 {
-    public const string Version="1.0.0";
+    public const string Version="1.1.0";
+    public const int FoxPrice=40;
+    public const int ContinuePrice=15;
+    public static bool OwnsFox=>Get("OwnsFox",0)==1;
+    public static int Hero=>OwnsFox ? Mathf.Clamp(Get("Hero",0),0,1) : 0;
+    public static bool IntroSeen=>Get("IntroSeen",0)==1;
+    public static bool Spend(int amount)
+    {
+        if(amount<=0 || Wallet<amount) return false;
+        SetInt("Wallet",Wallet-amount);
+        return true;
+    }
+    public static bool SelectHero(int hero)
+    {
+        if(hero<0 || hero>1) return false;
+        if(hero==1 && !OwnsFox)
+        {
+            if(!Spend(FoxPrice)) return false;
+            SetInt("OwnsFox",1);
+        }
+        SetInt("Hero",hero);
+        Save();
+        return true;
+    }
     public static bool Diagnostics { get; private set; }
     static string prefix="BR1_";
     public static readonly string[] StyleNames={"Розовый рассвет","Лесной свет","Золотой час","Лунная тропа"};
@@ -72,7 +95,7 @@ public static class RunnerProfile
     public static void ClearDiagnostics()
     {
         if(!Diagnostics) return;
-        foreach(var key in new[]{"Wallet","Best","Runs","Collected","Distance","Equipped","Owned","Sfx","Ambience","Quality","Fullscreen","Sensitivity","Splash"}) PlayerPrefs.DeleteKey(prefix+key);
+        foreach(var key in new[]{"Wallet","Best","Runs","Collected","Distance","Equipped","Owned","Sfx","Ambience","Quality","Fullscreen","Sensitivity","Splash","OwnsFox","Hero","IntroSeen"}) PlayerPrefs.DeleteKey(prefix+key);
         Save();
     }
 }

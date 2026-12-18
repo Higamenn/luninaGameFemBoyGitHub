@@ -10,8 +10,9 @@ using UnityEngine.Rendering.Universal;
 
 public class RunnerInterface : MonoBehaviour
 {
-    static readonly Color Paper=new Color(.95f,.95f,.91f),Ink=new Color(.08f,.22f,.17f),Muted=new Color(.34f,.43f,.38f);
-    static readonly Color White=new Color(1,1,.98f),Line=new Color(.85f,.89f,.83f),Accent=new Color(.91f,.72f,.35f);
+    static readonly Color Paper=new Color(.09f,.075f,.12f),Ink=new Color(.16f,.125f,.21f),Muted=new Color(.73f,.69f,.79f);
+    static readonly Color White=new Color(.97f,.94f,.99f),Line=new Color(.28f,.23f,.34f),Accent=new Color(.94f,.65f,.82f);
+    static readonly Color ActionText=new Color(.15f,.08f,.13f);
     GameManager gm;
     Canvas canvas;
     RectTransform page,frame;
@@ -81,7 +82,7 @@ public class RunnerInterface : MonoBehaviour
     }
     Image Paint(RectTransform rect,Color color,bool soft=true)
     {
-        var image=rect.gameObject.AddComponent<Image>(); image.color=color;
+        var image=rect.gameObject.AddComponent<Image>(); image.color=color==White ? Ink : color;
         if(soft) { image.sprite=rounded; image.type=Image.Type.Sliced; }
         return image;
     }
@@ -89,7 +90,8 @@ public class RunnerInterface : MonoBehaviour
     {
         var rect=Node(parent,name);
         var label=rect.gameObject.AddComponent<Text>();
-        label.font=font; label.text=text; label.fontSize=size; label.color=new Color(color.r,color.g,color.b,1);
+        label.font=font; label.text=text; label.fontSize=size;
+        label.color=color==Ink ? White : new Color(color.r,color.g,color.b,1);
         label.fontStyle=bold ? FontStyle.Bold : FontStyle.Normal;
         label.alignment=alignment; label.horizontalOverflow=HorizontalWrapMode.Wrap; label.verticalOverflow=VerticalWrapMode.Truncate;
         label.raycastTarget=false; return label;
@@ -105,14 +107,14 @@ public class RunnerInterface : MonoBehaviour
     Button Button(Transform parent,string id,string title,Action action,bool primary=false)
     {
         var rect=Node(parent,id);
-        var image=Paint(rect,primary ? Ink : Line);
+        var image=Paint(rect,primary ? Accent : Line);
         var button=rect.gameObject.AddComponent<Button>(); button.targetGraphic=image;
         var colors=button.colors;
         colors.normalColor=Color.white; colors.highlightedColor=new Color(.9f,.95f,.86f);
         colors.pressedColor=new Color(.75f,.85f,.73f); colors.selectedColor=new Color(.88f,.94f,.82f);
         colors.disabledColor=new Color(.83f,.85f,.8f); colors.fadeDuration=.08f;
         button.colors=colors;
-        var label=Label(rect,"ButtonText",title,22,primary ? White : Ink,TextAnchor.MiddleCenter,true);
+        var label=Label(rect,"ButtonText",title,22,primary ? ActionText : White,TextAnchor.MiddleCenter,true);
         Fill(label.rectTransform,12,4,12,4);
         button.onClick.AddListener(()=>{gm.Audio.Click(); action();});
         buttons[id]=button; return button;
@@ -134,6 +136,7 @@ public class RunnerInterface : MonoBehaviour
             frame=Node(page,"Frame"); Fill(frame,48,34,48,34);
             if(screen==RunnerScreen.Home) Home();
             else if(screen==RunnerScreen.Shop) Shop();
+            else if(screen==RunnerScreen.Heroes) Heroes();
             else if(screen==RunnerScreen.Settings) Settings();
             else if(screen==RunnerScreen.Help) Help();
             else if(screen==RunnerScreen.Stats) Stats();
@@ -153,7 +156,7 @@ public class RunnerInterface : MonoBehaviour
         FitGrid();
         Canvas.ForceUpdateCanvases();
         string focus=screen==RunnerScreen.Home ? "PlayButton" : screen==RunnerScreen.Confirm ? "CancelButton" :
-            screen==RunnerScreen.Paused ? "ResumeButton" : screen==RunnerScreen.Results ? "RetryButton" : "BackButton";
+            screen==RunnerScreen.Paused ? "ResumeButton" : screen==RunnerScreen.Results ? (gm.CanContinue ? "ContinueRun" : "RetryButton") : "BackButton";
         if(buttons.TryGetValue(focus,out var selected) && EventSystem.current!=null)
             EventSystem.current.SetSelectedGameObject(selected.gameObject);
     }
@@ -162,8 +165,8 @@ public class RunnerInterface : MonoBehaviour
         var header=Node(frame,"Header"); Row(header,0,70);
         if(back)
         {
-            var button=Button(header,"BackButton","<  Назад",gm.Back); At(button.GetComponent<RectTransform>(),0,6,138,54);
-            TextAt(header,title,30,Ink,168,9,650,48,true);
+            var button=Button(header,"BackButton","×",gm.Back); At(button.GetComponent<RectTransform>(),0,6,56,54);
+            TextAt(header,title,30,Ink,80,6,650,54,true,TextAnchor.MiddleLeft);
         }
         else TextAt(header,title,26,Ink,0,10,650,50,true);
         var wallet=Node(header,"Wallet"); wallet.anchorMin=wallet.anchorMax=new Vector2(1,1);
@@ -183,7 +186,7 @@ public class RunnerInterface : MonoBehaviour
         var body=Header("BOYKISSER RUN",false);
         var left=Fraction(body,"Welcome",0,.53f);
         TextRow(left,"ЛЕС ЖДЁТ.\nТВОЙ НОВЫЙ\nРЕКОРД.",58,Ink,18,220,true);
-        TextRow(left,"Беги, собирай кристаллы и открывай новые следы.",22,Muted,258,68);
+        TextRow(left,"Беги, собирай монеты и открывай героев и следы.",22,Muted,258,68);
         RowButton(left,"PlayButton","Начать забег",()=>gm.StartRun(),350,76,true);
         var row=Node(left,"Navigation"); Row(row,444,62);
         var shop=Button(row,"ShopButton","Магазин",()=>gm.Open(RunnerScreen.Shop)); var settings=Button(row,"SettingsButton","Настройки",()=>gm.Open(RunnerScreen.Settings));
@@ -191,13 +194,14 @@ public class RunnerInterface : MonoBehaviour
         var tr=settings.GetComponent<RectTransform>(); tr.anchorMin=new Vector2(.52f,0); tr.anchorMax=new Vector2(1,1); tr.offsetMin=tr.offsetMax=Vector2.zero;
         var help=Button(left,"HelpButton","Как играть",()=>gm.Open(RunnerScreen.Help)); Row(help.GetComponent<RectTransform>(),526,52,0,0);
         var stats=Button(left,"StatsButton","Мои результаты",()=>gm.Open(RunnerScreen.Stats)); Row(stats.GetComponent<RectTransform>(),592,52);
+        RowButton(left,"HeroesButton","Герои",()=>gm.Open(RunnerScreen.Heroes),650,52);
         var right=Fraction(body,"CharacterCard",.59f,1,8,82); Paint(right,Ink);
         TextRow(right,"ТВОЙ ПЕРСОНАЖ",16,White,30,32,true,TextAnchor.MiddleCenter,20);
         var portraitArea=Node(right,"PortraitArea"); Fill(portraitArea,14,78,14,138);
         var portraitRect=Node(portraitArea,"CharacterPreview"); Fill(portraitRect);
         portrait=portraitRect.gameObject.AddComponent<RawImage>(); portrait.texture=portraitTexture; portrait.raycastTarget=false; portrait.color=portraitTexture!=null ? Color.white : Ink;
         var aspect=portraitRect.gameObject.AddComponent<AspectRatioFitter>(); aspect.aspectMode=AspectRatioFitter.AspectMode.FitInParent; aspect.aspectRatio=.8f;
-        var styleName=Label(right,"SelectedStyle",RunnerProfile.StyleNames[RunnerProfile.Equipped],24,White,TextAnchor.MiddleCenter,true);
+        var styleName=Label(right,"SelectedHero",RunnerProfile.Hero==0 ? "Бойкиссер" : "Темми",24,White,TextAnchor.MiddleCenter,true);
         styleName.rectTransform.anchorMin=Vector2.zero; styleName.rectTransform.anchorMax=Vector2.right;
         styleName.rectTransform.offsetMin=new Vector2(20,64); styleName.rectTransform.offsetMax=new Vector2(-20,110);
         var record=Label(right,"PersonalBest","Рекорд  "+RunnerProfile.Best,20,White,TextAnchor.MiddleCenter);
@@ -213,7 +217,7 @@ public class RunnerInterface : MonoBehaviour
     {
         var body=Header("Магазин");
         TextRow(body,"Выбери свой след",36,Ink,0,52,true);
-        TextRow(body,"Покупки за кристаллы из забегов. Купленные следы остаются навсегда.",20,Muted,60,45);
+        TextRow(body,"Покупки за монеты из забегов. Купленные следы остаются навсегда.",20,Muted,60,45);
         var area=Node(body,"StyleGrid"); Fill(area,0,122,0,80);
         grid=area.gameObject.AddComponent<GridLayoutGroup>(); grid.constraint=GridLayoutGroup.Constraint.FixedColumnCount; grid.constraintCount=2; grid.spacing=new Vector2(20,20);
         for(int i=0;i<4;i++)
@@ -222,7 +226,7 @@ public class RunnerInterface : MonoBehaviour
             var card=Node(area,"StyleCard"+i); Paint(card,White);
             TextRow(card,RunnerProfile.StyleNames[i],25,Ink,22,42,true,TextAnchor.UpperLeft,24);
             bool owns=RunnerProfile.Owns(i),equipped=RunnerProfile.Equipped==i;
-            TextRow(card,owns ? equipped ? "Сейчас выбран" : "Уже в коллекции" : RunnerProfile.Prices[i]+" кристаллов",19,Muted,70,36,false,TextAnchor.UpperLeft,24);
+            TextRow(card,owns ? equipped ? "Сейчас выбран" : "Уже в коллекции" : RunnerProfile.Prices[i]+" монет",19,Muted,70,36,false,TextAnchor.UpperLeft,24);
             var art=Node(card,"TrailSample"); art.anchorMin=new Vector2(.6f,.39f); art.anchorMax=new Vector2(.93f,.83f); art.offsetMin=art.offsetMax=Vector2.zero;
             for(int stripe=0;stripe<4;stripe++)
             {
@@ -236,6 +240,27 @@ public class RunnerInterface : MonoBehaviour
             button.interactable=!equipped && canBuy;
         }
     }
+    void Heroes()
+    {
+        var body=Header("Герои");
+        TextRow(body,"Выбери бегуна",36,Ink,12,56,true);
+        for(int i=0;i<2;i++)
+        {
+            int hero=i;
+            var card=Fraction(body,"Hero"+i,i==0 ? 0 : .52f,i==0 ? .48f : 1,100,80);
+            Paint(card,White);
+            TextRow(card,i==0 ? "Бойкиссер" : "Темми",36,Ink,32,55,true,TextAnchor.UpperLeft,28);
+            TextRow(card,i==0 ? "Первый герой" : "Второй герой",22,Muted,110,85,false,TextAnchor.UpperLeft,28);
+            bool selected=RunnerProfile.Hero==i;
+            bool owned=i==0 || RunnerProfile.OwnsFox;
+            bool available=owned || RunnerProfile.Wallet>=RunnerProfile.FoxPrice;
+            RowButton(card,"SelectHero"+i,selected ? "Выбран" : owned ? "Выбрать" : "Открыть за "+RunnerProfile.FoxPrice+" монет",
+                ()=>gm.ChooseHero(hero),240,64,!selected && available,28);
+            FindButton("SelectHero"+i).interactable=!selected && (owned || RunnerProfile.Wallet>=RunnerProfile.FoxPrice);
+            if(!owned && RunnerProfile.Wallet<RunnerProfile.FoxPrice)
+                TextRow(card,"Не хватает "+(RunnerProfile.FoxPrice-RunnerProfile.Wallet)+" монет",18,Muted,330,50,false,TextAnchor.UpperLeft,28);
+        }
+    }
     void SliderRow(Transform parent,string key,string title,float y,float min,float max,float value,Action<float> action,bool percent=true)
     {
         TextRow(parent,title,23,Ink,y,38,true,TextAnchor.UpperLeft,28);
@@ -244,7 +269,7 @@ public class RunnerInterface : MonoBehaviour
         var slider=rect.gameObject.AddComponent<Slider>(); slider.minValue=min; slider.maxValue=max;
         var bg=Node(rect,"Track"); Fill(bg,0,12,0,12); Paint(bg,Line);
         var fillArea=Node(rect,"FillArea"); Fill(fillArea,8,12,8,12);
-        var fill=Node(fillArea,"Fill"); Fill(fill); Paint(fill,Ink);
+        var fill=Node(fillArea,"Fill"); Fill(fill); Paint(fill,Accent);
         var handleArea=Node(rect,"HandleArea"); Fill(handleArea,12,0,12,0);
         var handle=Node(handleArea,"Handle"); handle.sizeDelta=new Vector2(28,36); Paint(handle,Accent);
         slider.fillRect=fill; slider.handleRect=handle; slider.targetGraphic=handle.GetComponent<Image>(); slider.direction=Slider.Direction.LeftToRight;
@@ -258,7 +283,7 @@ public class RunnerInterface : MonoBehaviour
         var right=Fraction(body,"DisplaySettings",.51f,1,0,94); Paint(right,White);
         TextRow(left,"ЗВУК И УПРАВЛЕНИЕ",16,Muted,24,30,true,TextAnchor.UpperLeft,28);
         SliderRow(left,"Sfx","Звуки игры",74,0,1,RunnerProfile.Sfx,v=>RunnerProfile.SetFloat("Sfx",v));
-        SliderRow(left,"Ambience","Атмосфера леса",242,0,1,RunnerProfile.Ambience,v=>RunnerProfile.SetFloat("Ambience",v));
+        SliderRow(left,"Ambience","Музыка и атмосфера",242,0,1,RunnerProfile.Ambience,v=>RunnerProfile.SetFloat("Ambience",v));
         SliderRow(left,"Sensitivity","Скорость смены дорожки",410,.7f,1.5f,RunnerProfile.Sensitivity,v=>RunnerProfile.SetFloat("Sensitivity",v),false);
         TextRow(right,"ЭКРАН И ЭФФЕКТЫ",16,Muted,24,30,true,TextAnchor.UpperLeft,28);
         TextRow(right,"Графика",23,Ink,74,36,true,TextAnchor.UpperLeft,28);
@@ -278,7 +303,7 @@ public class RunnerInterface : MonoBehaviour
         TextRow(body,"Три действия. Один лесной забег.",36,Ink,0,60,true);
         string[] names={"Меняй дорожки","Перепрыгивай","Скользи под ветками"};
         string[] keys={"A / D     ← / →","SPACE / W / ↑","S / ↓ / CTRL / C"};
-        string[] descriptions={"Обходи препятствия и собирай кристаллы.","Перепрыгивай брёвна и провалы.","Нажми заранее, чтобы пройти под низкой веткой."};
+        string[] descriptions={"Обходи препятствия и собирай монеты.","Перепрыгивай брёвна и бегущих стражей.","Нажми заранее, чтобы пройти под низкой веткой."};
         for(int i=0;i<3;i++)
         {
             var card=Node(body,"Instruction"+i); Row(card,96+i*158,138); Paint(card,White);
@@ -297,7 +322,7 @@ public class RunnerInterface : MonoBehaviour
         TextRow(body,"Каждый забег считается",36,Ink,0,60,true);
         var area=Node(body,"StatsGrid"); Fill(area,0,104,0,0);
         grid=area.gameObject.AddComponent<GridLayoutGroup>(); grid.constraint=GridLayoutGroup.Constraint.FixedColumnCount; grid.constraintCount=2; grid.spacing=new Vector2(20,20);
-        string[] titles={"Личный рекорд","Забегов начато","Пройдено метров","Собрано кристаллов"};
+        string[] titles={"Личный рекорд","Забегов начато","Пройдено метров","Собрано монет"};
         int[] values={RunnerProfile.Best,RunnerProfile.Runs,RunnerProfile.Distance,RunnerProfile.Collected};
         for(int i=0;i<4;i++)
         {
@@ -315,7 +340,7 @@ public class RunnerInterface : MonoBehaviour
     void Pause()
     {
         var card=CenterCard("Пауза");
-        TextRow(card,"Кристаллы этого забега: "+gm.Pickups,20,Muted,116,40,false,TextAnchor.MiddleCenter);
+        TextRow(card,"Монеты этого забега: "+gm.Pickups,20,Muted,116,40,false,TextAnchor.MiddleCenter);
         RowButton(card,"ResumeButton","Продолжить",gm.TogglePause,192,68,true,42);
         RowButton(card,"PauseSettings","Настройки",()=>gm.Open(RunnerScreen.Settings),282,58,false,42);
         RowButton(card,"PauseHelp","Управление",()=>gm.Open(RunnerScreen.Help),362,58,false,42);
@@ -329,23 +354,30 @@ public class RunnerInterface : MonoBehaviour
         TextRow(left,Mathf.FloorToInt(gm.score).ToString(),86,Ink,94,120,true,TextAnchor.UpperLeft,36);
         TextRow(left,"очков",23,Muted,226,36,false,TextAnchor.UpperLeft,36);
         TextRow(left,"Пройдено: "+gm.Distance+" м",25,Ink,330,44,true,TextAnchor.UpperLeft,36);
-        TextRow(left,"Заработано: +"+gm.Pickups+" кристаллов",25,Ink,396,60,true,TextAnchor.UpperLeft,36);
+        TextRow(left,"Заработано: +"+gm.Pickups+" монет",25,Ink,396,60,true,TextAnchor.UpperLeft,36);
         TextRow(left,"Личный рекорд: "+gm.Best,22,Muted,500,44,false,TextAnchor.UpperLeft,36);
         var right=Fraction(body,"NextRun",.61f,1,24,20);
         TextRow(right,"Ещё один забег?",36,Ink,36,100,true);
-        RowButton(right,"RetryButton","Бежать снова",gm.RestartGame,218,76,true);
-        RowButton(right,"ResultsShop","Открыть магазин",()=>gm.Open(RunnerScreen.Shop),320,62);
-        RowButton(right,"HomeButton","Главное меню",gm.GoHome,408,62);
+        if(gm.CanContinue)
+        {
+            RowButton(right,"ContinueRun","Продолжить за "+RunnerProfile.ContinuePrice+" монет",()=>gm.Ask(4),166,72,true);
+        }
+        else if(!gm.Continued) TextRow(right,"Для продолжения нужно "+RunnerProfile.ContinuePrice+" монет",19,Muted,166,60);
+        RowButton(right,"RetryButton","Бежать снова",gm.RestartGame,266,64,!gm.CanContinue);
+        RowButton(right,"ResultsShop","Открыть магазин",()=>gm.Open(RunnerScreen.Shop),350,62);
+        RowButton(right,"HomeButton","Главное меню",gm.GoHome,432,62);
     }
     void Confirmation()
     {
         string title="Подтверждение",description="",confirm="Подтвердить";
         switch(gm.Confirmation)
         {
-            case 0: title="Купить след?"; description=RunnerProfile.StyleNames[gm.PendingStyle]+"\nЦена: "+RunnerProfile.Prices[gm.PendingStyle]+" кристаллов\nОстанется: "+(RunnerProfile.Wallet-RunnerProfile.Prices[gm.PendingStyle]);confirm="Купить";break;
-            case 1: title="Выйти из игры?";description="Покупки, кристаллы и рекорды сохранены.";confirm="Выйти";break;
+            case 0: title="Купить след?"; description=RunnerProfile.StyleNames[gm.PendingStyle]+"\nЦена: "+RunnerProfile.Prices[gm.PendingStyle]+" монет\nОстанется: "+(RunnerProfile.Wallet-RunnerProfile.Prices[gm.PendingStyle]);confirm="Купить";break;
+            case 1: title="Выйти из игры?";description="Покупки, монеты и рекорды сохранены.";confirm="Выйти";break;
             case 2: title="Сбросить настройки?";description="Вернутся исходные настройки звука,\nграфики и управления. Покупки сохранятся.";confirm="Сбросить";break;
-            case 3: title="Завершить забег?";description="Собранные кристаллы и результат сохранятся.\nТы вернёшься в главное меню.";confirm="В меню";break;
+            case 3: title="Завершить забег?";description="Собранные монеты и результат сохранятся.\nТы вернёшься в главное меню.";confirm="В меню";break;
+            case 4: title="Продолжить забег?"; description="Цена: "+RunnerProfile.ContinuePrice+" монет.\nСчёт сохранится. Продолжение доступно один раз."; confirm="Продолжить"; break;
+            case 5: title="Открыть Темми?"; description="Цена: "+RunnerProfile.FoxPrice+" монет."; confirm="Открыть"; break;
         }
         var card=CenterCard(title,440);
         TextRow(card,description,23,Ink,148,144,false,TextAnchor.MiddleCenter,30);
@@ -358,7 +390,7 @@ public class RunnerInterface : MonoBehaviour
         TextAt(score,"СЧЁТ",13,White,18,10,160,22,true);
         scoreLabel=TextAt(score,"0",30,White,18,32,170,42,true);
         var crystals=Node(page,"PickupCard"); At(crystals,252,26,160,80); Paint(crystals,Ink);
-        TextAt(crystals,"КРИСТАЛЛЫ",13,White,18,10,128,22,true);
+        TextAt(crystals,"МОНЕТЫ",13,White,18,10,128,22,true);
         pickupLabel=TextAt(crystals,"0",30,White,18,32,128,42,true);
         var pause=Button(page,"PauseButton","Пауза",gm.TogglePause);
         var pr=pause.GetComponent<RectTransform>(); pr.anchorMin=pr.anchorMax=Vector2.one; pr.pivot=Vector2.one; pr.anchoredPosition=new Vector2(-30,-26); pr.sizeDelta=new Vector2(140,80);
@@ -367,6 +399,14 @@ public class RunnerInterface : MonoBehaviour
             var circle=Node(page,"CountdownCard"); circle.anchorMin=circle.anchorMax=new Vector2(.5f,.5f);
             circle.sizeDelta=new Vector2(154,154); Paint(circle,Ink);
             countdownLabel=Label(circle,"Countdown","3",72,White,TextAnchor.MiddleCenter,true); Fill(countdownLabel.rectTransform);
+            if(gm.InIntro)
+            {
+                var skip=Button(page,"SkipIntro","Пропустить вступление",gm.SkipIntro);
+                var skipRect=skip.GetComponent<RectTransform>();
+                skipRect.anchorMin=skipRect.anchorMax=new Vector2(.5f,0);
+                skipRect.anchoredPosition=new Vector2(0,55);
+                skipRect.sizeDelta=new Vector2(330,56);
+            }
         }
     }
     public void Notify(string text)
@@ -378,7 +418,10 @@ public class RunnerInterface : MonoBehaviour
         if(Input.GetKeyDown(KeyCode.Tab)) CycleFocus(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
         if(scoreLabel!=null) scoreLabel.text=Mathf.FloorToInt(gm.score).ToString("00000");
         if(pickupLabel!=null) pickupLabel.text=gm.Pickups.ToString();
-        if(countdownLabel!=null) countdownLabel.text=Mathf.Max(1,Mathf.CeilToInt(gm.Countdown)).ToString();
+        if(countdownLabel!=null) countdownLabel.text=gm.InIntro ? "" : Mathf.Max(1,Mathf.CeilToInt(gm.Countdown)).ToString();
+        if(countdownLabel!=null && countdownLabel.transform.parent.gameObject.activeSelf==gm.InIntro)
+            countdownLabel.transform.parent.gameObject.SetActive(!gm.InIntro);
+        if(FindButton("SkipIntro") is Button skip && skip.gameObject.activeSelf!=gm.InIntro) skip.gameObject.SetActive(gm.InIntro);
         if(toast!=null && toast.activeSelf && Time.unscaledTime>toastUntil) toast.SetActive(false);
         FitGrid();
         if(portrait!=null && portrait.texture==null && portraitTexture!=null) { portrait.texture=portraitTexture; portrait.color=Color.white; }
@@ -436,9 +479,18 @@ public class RunnerInterface : MonoBehaviour
             RenderPipeline.SubmitRenderRequest(portraitCamera,new UniversalRenderPipeline.SingleCameraRequest {destination=portraitTexture});
         var cameraObject=new GameObject("InterfaceCaptureCamera");
         var camera=cameraObject.AddComponent<Camera>(); camera.cullingMask=1<<5; camera.clearFlags=CameraClearFlags.SolidColor; camera.backgroundColor=Paper; camera.nearClipPlane=.01f;
+        if(VisibleScreen==RunnerScreen.Running || VisibleScreen==RunnerScreen.Countdown)
+        {
+            var worldCamera=gm.cameraTransform.GetComponent<Camera>();
+            camera.CopyFrom(worldCamera);
+            camera.transform.SetPositionAndRotation(worldCamera.transform.position,worldCamera.transform.rotation);
+            camera.cullingMask|=1<<5;
+        }
         var texture=new RenderTexture(width,height,24,RenderTextureFormat.ARGB32); texture.Create(); camera.targetTexture=texture;
         var oldMode=canvas.renderMode; var oldCamera=canvas.worldCamera;
-        canvas.renderMode=RenderMode.ScreenSpaceCamera; canvas.worldCamera=camera; canvas.planeDistance=1;
+        canvas.renderMode=RenderMode.ScreenSpaceCamera; canvas.worldCamera=camera; canvas.planeDistance=camera.nearClipPlane+.025f;
+        Canvas.ForceUpdateCanvases();
+        FitGrid();
         Canvas.ForceUpdateCanvases();
         RenderPipeline.SubmitRenderRequest(camera,new UniversalRenderPipeline.SingleCameraRequest {destination=texture});
         var previous=RenderTexture.active; RenderTexture.active=texture;

@@ -16,37 +16,39 @@ public class RunnerVisual : MonoBehaviour
     void Start()
     {
         player=GetComponent<PlayerController>();
-        var model=Resources.Load<GameObject>("Boykisser/source/ImageToStl_com_be510c0ad7de4e80b1effdeddaea3709");
-        if(model==null) { Debug.LogError("Boykisser GLB not imported."); return; }
+        bool temmie=RunnerProfile.Hero==1;
+        var model=Resources.Load<GameObject>(temmie ? "Heroes/Temmie" : "Boykisser/source/ImageToStl_com_be510c0ad7de4e80b1effdeddaea3709");
+        if(model==null) { Debug.LogError("Selected hero GLB not imported."); return; }
         VisualRoot=new GameObject("CharacterVisual").transform;
         VisualRoot.SetParent(transform,false);
         var mesh=Instantiate(model,VisualRoot,false);
         // Do not replace the imported root rotation: it contains the glTF axis conversion.
-        mesh.transform.localRotation=Quaternion.Euler(0,180,0)*mesh.transform.localRotation;
+        if(temmie) AlignTemmie(mesh.transform);
+        else mesh.transform.localRotation=Quaternion.Euler(0,180,0)*mesh.transform.localRotation;
         foreach(var animator in mesh.GetComponentsInChildren<Animator>()) animator.enabled=false;
         foreach(var collider in mesh.GetComponentsInChildren<Collider>()) Destroy(collider);
         Bounds bounds=SkinnedBounds(mesh);
         float scale=1.9f/Mathf.Max(.01f,bounds.size.y);
         Vector3 offset=new Vector3(bounds.center.x-transform.position.x,bounds.min.y-transform.position.y,bounds.center.z-transform.position.z);
         mesh.transform.localScale*=scale;
-        mesh.transform.localPosition-=offset*scale;
+        mesh.transform.localPosition=(mesh.transform.localPosition-offset)*scale;
         foreach(var bone in mesh.GetComponentsInChildren<Transform>())
         {
             rest[bone]=bone.localRotation;
             rightAxis[bone]=bone.InverseTransformDirection(transform.right);
-            if(bone.name.StartsWith("Head_")) Head=bone;
-            if(bone.name.StartsWith("Pelvis_")) Pelvis=bone;
-            if(bone.name.StartsWith("ThighL_")) thighL=bone;
-            if(bone.name.StartsWith("ThighR_")) thighR=bone;
-            if(bone.name.StartsWith("ShinL_")) shinL=bone;
-            if(bone.name.StartsWith("ShinR_")) shinR=bone;
-            if(bone.name.StartsWith("UpperArmL_")) armL=bone;
-            if(bone.name.StartsWith("UpperArmR_")) armR=bone;
-            if(bone.name.StartsWith("ForeArmL_")) foreL=bone;
-            if(bone.name.StartsWith("ForeArmR_")) foreR=bone;
-            if(bone.name.StartsWith("HandL_")) handL=bone;
-            if(bone.name.StartsWith("HandR_")) handR=bone;
-            if(bone.name.StartsWith("Tail_")) tail=bone;
+            if(bone.name.StartsWith(temmie ? "bip_head_" : "Head_")) Head=bone;
+            if(bone.name.StartsWith(temmie ? "bip_pelvis_" : "Pelvis_")) Pelvis=bone;
+            if(bone.name.StartsWith(temmie ? "bip_hip_L_" : "ThighL_")) thighL=bone;
+            if(bone.name.StartsWith(temmie ? "bip_hip_R_" : "ThighR_")) thighR=bone;
+            if(bone.name.StartsWith(temmie ? "bip_knee_L_" : "ShinL_")) shinL=bone;
+            if(bone.name.StartsWith(temmie ? "bip_knee_R_" : "ShinR_")) shinR=bone;
+            if(bone.name.StartsWith(temmie ? "bip_upperArm_L_" : "UpperArmL_")) armL=bone;
+            if(bone.name.StartsWith(temmie ? "bip_upperArm_R_" : "UpperArmR_")) armR=bone;
+            if(bone.name.StartsWith(temmie ? "bip_lowerArm_L_" : "ForeArmL_")) foreL=bone;
+            if(bone.name.StartsWith(temmie ? "bip_lowerArm_R_" : "ForeArmR_")) foreR=bone;
+            if(bone.name.StartsWith(temmie ? "bip_hand_L_" : "HandL_")) handL=bone;
+            if(bone.name.StartsWith(temmie ? "bip_hand_R_" : "HandR_")) handR=bone;
+            if(bone.name.StartsWith(temmie ? "bip_tail_0_" : "Tail_")) tail=bone;
         }
     }
     static Bounds SkinnedBounds(GameObject model)
@@ -72,6 +74,30 @@ public class RunnerVisual : MonoBehaviour
     static void Point(Transform bone,Transform child,Vector3 direction)
     {
         if(bone!=null && child!=null) bone.rotation=Quaternion.FromToRotation(child.position-bone.position,direction)*bone.rotation;
+    }
+    static void AlignTemmie(Transform model)
+    {
+        var bones=model.GetComponentsInChildren<Transform>();
+        Transform Find(string prefix)=>System.Array.Find(bones,bone=>bone.name.StartsWith(prefix));
+        var head=Find("bip_head_");
+        var pelvis=Find("bip_pelvis_");
+        if(head!=null && pelvis!=null)
+        {
+            var up=head.position-pelvis.position;
+            if(Vector3.Dot(up.normalized,Vector3.up)<.7f)
+                model.rotation=Quaternion.FromToRotation(up,Vector3.up)*model.rotation;
+        }
+        foreach(string side in new[]{"L_","R_"})
+        {
+            var hip=Find("bip_hip_"+side);
+            var knee=Find("bip_knee_"+side);
+            var foot=Find("bip_foot_"+side);
+            var toe=Find("bip_toe_"+side);
+            // The source pose has one lifted foot. Set a stable neutral stance before storing animation rotations.
+            Point(hip,knee,Vector3.down+Vector3.forward*.04f);
+            Point(knee,foot,Vector3.down-Vector3.forward*.04f);
+            Point(foot,toe,Vector3.forward-Vector3.up*.28f);
+        }
     }
     void LateUpdate()
     {

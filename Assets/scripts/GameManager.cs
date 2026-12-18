@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-public enum RunnerScreen { Home,Running,Countdown,Paused,Results,Shop,Settings,Help,Stats,Confirm }
+public enum RunnerScreen { Home,Running,Countdown,Paused,Results,Shop,Settings,Help,Stats,Confirm,Heroes }
 
 [DefaultExecutionOrder(-100)]
 public class GameManager : MonoBehaviour
@@ -29,6 +29,11 @@ public class GameManager : MonoBehaviour
     RunnerScreen pauseOrigin,modalOrigin;
     static bool autoStart;
     bool runStarted,runFinished;
+    bool continued;
+    int recordedDistance;
+    public bool CanContinue=>isGameOver && !continued && RunnerProfile.Wallet>=RunnerProfile.ContinuePrice;
+    public bool Continued=>continued;
+    public bool InIntro=>Screen==RunnerScreen.Countdown && Countdown>3;
 
     void Awake()
     {
@@ -66,6 +71,13 @@ public class GameManager : MonoBehaviour
     void UpdateCamera(bool snap)
     {
         var p=Player.transform.position;
+        if(InIntro)
+        {
+            float angle=Mathf.Lerp(48,0,Mathf.SmoothStep(0,1,(7-Countdown)/4))*Mathf.Deg2Rad;
+            cameraTransform.position=p+new Vector3(Mathf.Sin(angle)*7,4.2f,-Mathf.Cos(angle)*7);
+            cameraTransform.LookAt(p+Vector3.up*1.1f);
+            return;
+        }
         var target=new Vector3(p.x*.25f,Mathf.Max(0,p.y)*.2f,p.z)+cameraOffset;
         cameraTransform.position=snap ? target : Vector3.Lerp(cameraTransform.position,target,1-Mathf.Exp(-cameraSmooth*Time.unscaledDeltaTime));
         cameraTransform.LookAt(new Vector3(p.x*.3f,1.3f,p.z+7));
@@ -84,8 +96,15 @@ public class GameManager : MonoBehaviour
         if(!Player.Alive) { RestartGame(); return; }
         if(Screen!=RunnerScreen.Home && Screen!=RunnerScreen.Countdown) return;
         if(skipCountdown) BeginRunning();
-        else { Countdown=3; SetScreen(RunnerScreen.Countdown); }
+        else
+        {
+            Countdown=RunnerProfile.IntroSeen ? 3 : 7;
+            RunnerProfile.SetInt("IntroSeen",1);
+            RunnerProfile.Save();
+            SetScreen(RunnerScreen.Countdown);
+        }
     }
+    public void SkipIntro() { if(InIntro) { Countdown=3; UpdateCamera(true); } }
     void BeginRunning()
     {
         if(!runStarted) { runStarted=true; RunnerProfile.BeginRun(); }
@@ -99,7 +118,7 @@ public class GameManager : MonoBehaviour
     }
     public void Open(RunnerScreen target)
     {
-        if(target!=RunnerScreen.Shop && target!=RunnerScreen.Settings && target!=RunnerScreen.Help && target!=RunnerScreen.Stats) return;
+        if(target!=RunnerScreen.Shop && target!=RunnerScreen.Settings && target!=RunnerScreen.Help && target!=RunnerScreen.Stats && target!=RunnerScreen.Heroes) return;
         if(Screen==RunnerScreen.Running || Screen==RunnerScreen.Countdown) return;
         Context=Screen==RunnerScreen.Paused ? RunnerScreen.Paused : Screen==RunnerScreen.Results ? RunnerScreen.Results : RunnerScreen.Home;
         SetScreen(target);
@@ -111,7 +130,7 @@ public class GameManager : MonoBehaviour
             case RunnerScreen.Running: case RunnerScreen.Countdown: case RunnerScreen.Paused: TogglePause(); break;
             case RunnerScreen.Confirm: SetScreen(modalOrigin); break;
             case RunnerScreen.Settings: RunnerProfile.Save(); SetScreen(Context); break;
-            case RunnerScreen.Shop: case RunnerScreen.Help: case RunnerScreen.Stats: SetScreen(Context); break;
+            case RunnerScreen.Shop: case RunnerScreen.Help: case RunnerScreen.Stats: case RunnerScreen.Heroes: SetScreen(Context); break;
             case RunnerScreen.Results: GoHome(); break;
             case RunnerScreen.Home: Ask(1); break;
         }
@@ -142,6 +161,8 @@ public class GameManager : MonoBehaviour
             case 1: RunnerProfile.Save(); Application.Quit(); break;
             case 2: RunnerProfile.ResetSettings(); ApplySettings(true); SetScreen(RunnerScreen.Settings); UI.Notify("Настройки сброшены"); break;
             case 3: GoHome(); break;
+            case 4: ContinueRun(); break;
+            case 5: if(RunnerProfile.SelectHero(1)) GoHome(); else SetScreen(RunnerScreen.Heroes); break;
         }
     }
     public void AddPickup()
@@ -152,7 +173,24 @@ public class GameManager : MonoBehaviour
     void FinishRun()
     {
         if(!runStarted || runFinished) return;
-        runFinished=true; UpdateScore(); RunnerProfile.FinishRun(Mathf.FloorToInt(score),Distance);
+        runFinished=true; UpdateScore(); RunnerProfile.FinishRun(Mathf.FloorToInt(score),Distance-recordedDistance);
+        recordedDistance=Distance;
+    }
+    public void ChooseHero(int hero)
+    {
+        if(hero==1 && !RunnerProfile.OwnsFox) { if(RunnerProfile.Wallet>=RunnerProfile.FoxPrice) Ask(5); return; }
+        if(RunnerProfile.SelectHero(hero)) GoHome();
+    }
+    void ContinueRun()
+    {
+        if(!CanContinue || !RunnerProfile.Spend(RunnerProfile.ContinuePrice)) { SetScreen(RunnerScreen.Results); return; }
+        continued=true;
+        isGameOver=false;
+        runFinished=false;
+        Player.RespawnAfterObstacle();
+        RunnerProfile.Save();
+        Countdown=3;
+        SetScreen(RunnerScreen.Countdown);
     }
     public void GameOver()
     {
